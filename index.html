@@ -254,15 +254,14 @@
         if (week == curr_phase){
           phase_count++;
         } else {
-          cursor.setTime(cursor.getTime()+phase_count*msWeek); 
           guidance.push(`➡️ <strong>${curr_phase}</strong> for ${phase_count} weeks starting ${formatDate(cursor)}.`);
           blocks.push({name:curr_phase,len:phase_count});
+          cursor.setDate(cursor.getDate() + phase_count * 7);
           phase_count = 1;
           curr_phase = week
         }
       }
 	  // once more for last block in list
-	  cursor.setTime(cursor.getTime()+phase_count*msWeek); 
 	  guidance.push(`➡️ <strong>${curr_phase}</strong> for ${phase_count} weeks starting ${formatDate(cursor)}.`);
 	  blocks.push({name:curr_phase,len:phase_count});
     }
