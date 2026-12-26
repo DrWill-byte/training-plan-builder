@@ -80,6 +80,10 @@
     const [y,m,d] = str.split('-').map(Number);
     return new Date(y, m-1, d);
   }
+  // Compare calendar days rather than elapsed hours across daylight-saving changes.
+  function calendarDaysBetween(a,b) {
+    return (Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()) - Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())) / 86400000;
+  }
   function mondayCheck(date) { return date.getDay() === 1; }
   function formatDate(date) { return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); }
 
@@ -92,8 +96,7 @@
     }
     const start = parseLocalDate(startVal);
     const race  = parseLocalDate(raceVal);
-    const msWeek = 7 * 24 * 60 * 60 * 1000;
-    const diff   = Math.ceil((race - start) / msWeek);
+    const diff   = Math.ceil(calendarDaysBetween(race,start) / 7);
     line.textContent = 'Weeks until event: ' + diff + ' week' + (diff !== 1 ? 's' : '');
   }
   document.getElementById('race').addEventListener('change', updateWeeksUntil);
@@ -110,8 +113,7 @@
     if (!mondayCheck(startDate)) { alert('Start date must be a Monday.'); return; }
     if (raceDate <= startDate) { alert('Race date must be after start date.'); return; }
 
-    const msWeek = 7*24*60*60*1000;
-    const totalWeeks = Math.ceil((raceDate - startDate)/msWeek);
+    const totalWeeks = Math.ceil(calendarDaysBetween(raceDate,startDate) / 7);
     const phaseClass = {
       'Base Phase One':'phase1','Base Phase Two':'phase2','Base Phase Three':'phase3',
       'Build Phase':'build','Preparation Phase':'prep','Taper Phase':'taper'
@@ -119,7 +121,8 @@
     const block_length_in_weeks = 4;
 
     // Anchor taper 4 weeks before race, align to Monday
-    let taperStart = new Date(raceDate.getTime() - 4*msWeek);
+    let taperStart = new Date(raceDate);
+    taperStart.setDate(taperStart.getDate() - 28);
     const tsDay = taperStart.getDay();
     if (tsDay!==1) taperStart.setDate(taperStart.getDate() + ((8-tsDay)%7));
 
@@ -133,14 +136,14 @@
         const preW=totalWeeks-4;
         const bLen=Math.min(preW,4), pLen=Math.max(preW-bLen,0);
         cssClass='build'; let cursor=new Date(startDate);
-        if (bLen>0) { guidance.push(`➡️ <strong>Build Phase</strong> for ${bLen} week${bLen!==1?'s':''} starting ${formatDate(cursor)}.`); blocks.push({name:'Build Phase',len:bLen}); cursor.setTime(cursor.getTime()+bLen*msWeek);}        
-        if (pLen>0) { guidance.push(`➡️ <strong>Preparation Phase</strong> for ${pLen} week${pLen!==1?'s':''} starting ${formatDate(cursor)}.`); blocks.push({name:'Preparation Phase',len:pLen}); cursor.setTime(cursor.getTime()+pLen*msWeek);}        
+        if (bLen>0) { guidance.push(`➡️ <strong>Build Phase</strong> for ${bLen} week${bLen!==1?'s':''} starting ${formatDate(cursor)}.`); blocks.push({name:'Build Phase',len:bLen}); cursor.setDate(cursor.getDate()+bLen*7);}        
+        if (pLen>0) { guidance.push(`➡️ <strong>Preparation Phase</strong> for ${pLen} week${pLen!==1?'s':''} starting ${formatDate(cursor)}.`); blocks.push({name:'Preparation Phase',len:pLen}); cursor.setDate(cursor.getDate()+pLen*7);}        
         guidance.push(`➡️ <strong>Taper Phase</strong> for 4 weeks starting ${formatDate(taperStart)} leading into race week.`);
         blocks.push({name:'Taper Phase',len:4});
       } else {
         // ≥13: Base blocks + Build + Prep + Taper
         // Total weeks available before taper
-        const weeksBeforeTaper = Math.floor((taperStart - startDate) / msWeek);
+        const weeksBeforeTaper = Math.floor(calendarDaysBetween(taperStart,startDate) / 7);
         // Reserve 4 weeks for Prep (mandatory)
         const weeksForBaseAndBuild = weeksBeforeTaper - 4;
         
@@ -159,7 +162,7 @@
         
         guidance.push(`➡️ <strong>${sp}</strong> for ${fLen} week${fLen!==1?'s':''} starting ${formatDate(cursor)}.`);
         blocks.push({name:sp,len:fLen}); 
-        cursor.setTime(cursor.getTime()+fLen*msWeek);
+        cursor.setDate(cursor.getDate()+fLen*7);
         
         // Fill remaining weeks with 4-week blocks
         const order=['Base Phase One','Base Phase Two','Base Phase Three','Build Phase'];
@@ -171,7 +174,7 @@
           const ph=order[idx]; 
           guidance.push(`➡️ <strong>${ph}</strong> for 4 weeks starting ${formatDate(cursor)}.`); 
           blocks.push({name:ph,len:4}); 
-          cursor.setTime(cursor.getTime()+4*msWeek); 
+          cursor.setDate(cursor.getDate()+4*7); 
           remW-=4;
         }
         
@@ -180,7 +183,7 @@
           const nextPhase = idx < order.length-1 ? order[idx+1] : 'Build Phase';
           guidance.push(`➡️ <strong>${nextPhase}</strong> for ${remW} week${remW!==1?'s':''} starting ${formatDate(cursor)}.`); 
           blocks.push({name:nextPhase,len:remW}); 
-          cursor.setTime(cursor.getTime()+remW*msWeek);
+          cursor.setDate(cursor.getDate()+remW*7);
         }
         
         // Add Prep Phase (always 4 weeks)
@@ -195,7 +198,7 @@
       // non-SC fallback
       let sp=''; if(tp==='cu'){ if(totalWeeks>=17) sp='Base Phase One'; else if(totalWeeks>=13) sp='Base Phase Two'; else sp='Base Phase Three'; } else sp='Base Phase One';
       cssClass=phaseClass[sp]; let cursor=new Date(startDate);
-      const preW=Math.floor((taperStart-startDate)/msWeek);
+      const preW=Math.floor(calendarDaysBetween(taperStart,startDate) / 7);
       const order=['Base Phase One','Base Phase Two','Base Phase Three','Build Phase','Preparation Phase', 'Taper Phase'];
       let idx=order.indexOf(sp), rem=preW;
 
